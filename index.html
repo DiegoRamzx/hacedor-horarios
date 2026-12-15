@@ -61,8 +61,6 @@ function load(){
 function elegir(c,cod,g){
   const k=ck(c,cod);
   if(sel[k]&&sel[k].g===g){delete sel[k]}else{
-    const igual=Object.entries(sel).find(([kk,v])=>kk!==k&&norm(nom(v.c,v.cod))===norm(nom(c,cod)));
-    if(igual)return toast(`Ya tienes "${nom(igual[1].c,igual[1].cod)}" (${corta(igual[1].c)}). Quítala primero si quieres cambiarla.`);
     const oc=ocupa(k),ch=sesDe(c,cod,g).find(s=>oc[s.dia+s.ini]);
     if(ch){const v=oc[ch.dia+ch.ini];return toast(`Choca con ${nom(v.c,v.cod)} el ${ch.dia} a las ${ch.ini}`)}
     sel[k]={c,cod,g};
