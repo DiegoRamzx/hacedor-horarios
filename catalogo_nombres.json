@@ -76,7 +76,8 @@
   "O859": "Proyecto de Ingeniería o Tópicos Selectos de Ingeniería II: Mantenimiento de Aeronaves",
   "O860": "Optativa IV: Rendimiento de Aeronaves",
   "O861": "Sistemas de Calidad",
-  "O862": "Tecnología de Materiales Compuestos"
+  "O862": "Tecnología de Materiales Compuestos",
+  "D741": "OptIngTérm I"
  },
  "Ingeniería Farmacéutica": {
   "F101": "Biologia celular",
@@ -213,7 +214,9 @@
   "I807": "Emprendimiento",
   "I808": "Sistemas de Gestión",
   "I809": "Habilidades Directivas",
-  "I810": "Proyecto Integrador Industrial"
+  "I810": "Proyecto Integrador Industrial",
+  "I234": "ProgLinApli",
+  "I239": "ManufaInteg"
  },
  "Ingeniería en Biotecnología - Plan 2023": {
   "B101": "Comunicacion y sistemas de informacion",
@@ -271,7 +274,8 @@
   "B755": "Tecnología y Producción de Biomoléculas",
   "B856": "Diseño de Plantas",
   "B857": "Estancia profesional",
-  "B858": "Formulación y Evaluación de Proyectos"
+  "B858": "Formulación y Evaluación de Proyectos",
+  "F101": "BiolCelular"
  },
  "Ingeniería en Sistemas Automotrices": {
   "E739": "Op IPro Ind Au",
