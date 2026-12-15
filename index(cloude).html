@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Armador de Horarios - UPIIG</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<style>.sb::-webkit-scrollbar{width:6px;height:6px}.sb::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}</style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col md:h-screen md:overflow-hidden">
+<header class="bg-slate-900 border-b border-slate-800 p-3 flex flex-wrap items-center gap-3 shrink-0">
+  <h1 class="text-xl font-bold text-cyan-400">Horarios UPIIG</h1>
+  <select id="car" class="p-2 bg-slate-800 rounded border border-slate-700 text-sm max-w-full"></select>
+  <span id="per" class="text-xs text-slate-400"></span>
+  <div class="flex gap-2 ml-auto flex-wrap">
+    <a id="forms" target="_blank" rel="noopener" class="hidden bg-slate-800 border border-slate-600 hover:border-cyan-500 px-3 py-2 rounded text-xs font-semibold">💬 Opiniones de materias y profes</a>
+    <button id="img" class="bg-cyan-600 hover:bg-cyan-500 px-3 py-2 rounded text-xs font-semibold">📷 Descargar imagen</button>
+    <button id="clr" class="bg-red-900/40 border border-red-700 hover:bg-red-800 px-3 py-2 rounded text-xs font-semibold">Limpiar</button>
+  </div>
+</header>
+<div class="flex flex-col md:flex-row flex-1 md:overflow-hidden">
+  <aside class="w-full md:w-96 bg-slate-900 border-b md:border-r border-slate-800 p-3 flex flex-col h-[360px] md:h-full shrink-0">
+    <h2 class="text-sm font-bold text-slate-400 uppercase mb-2">Materias del semestre</h2>
+    <select id="sem" class="w-full p-2 mb-2 bg-slate-800 rounded border border-slate-700 text-xs"></select>
+    <div id="banco" class="flex-1 overflow-y-auto space-y-2 pr-1 sb"></div>
+  </aside>
+  <main class="flex-1 p-3 md:p-5 overflow-auto sb">
+    <p id="res" class="text-xs text-slate-400 mb-2"></p>
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto sb"><div id="grid" class="min-w-[760px]"></div></div>
+    <p class="text-[11px] text-slate-500 mt-2">Toca una materia del horario para quitarla. Si un grupo choca con otro, te avisamos.</p>
+  </main>
+</div>
+<div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-red-900 border border-red-600 text-sm px-4 py-2 rounded-lg shadow-xl hidden z-50"></div>
+<script>
+const H=["07:00","08:30","10:00","11:30","13:00","14:30","16:00","17:30","19:00"];
+const DIAS=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const fin=h=>{const[a,b]=h.split(':').map(Number),t=a*60+b+90;return String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const $=i=>document.getElementById(i);
+let O,car,sel={},abiertos=new Set();
+const C=()=>O.carreras[car], nom=c=>C().nombres[c]||c, tono=c=>[...c].reduce((h,x)=>(h*31+x.charCodeAt(0))%360,0);
+const load=()=>{try{sel=JSON.parse(localStorage.getItem('horario_upiig_v2_'+car))||{}}catch{sel={}}};
+const save=()=>{try{localStorage.setItem('horario_upiig_v2_'+car,JSON.stringify(sel))}catch{}};
+const sesDe=(c,g)=>((C().grupos.find(x=>x.grupo===g)||{}).sesiones||[]).filter(s=>s.codigo===c);
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hidden'),3500)};
+function codigos(){const m={};C().grupos.forEach(g=>g.sesiones.forEach(s=>m[s.codigo]=Math.min(m[s.codigo]||99,g.semestre)));return m}
+function opciones(c){return C().grupos.map(g=>({g:g.grupo,ss:g.sesiones.filter(s=>s.codigo===c)})).filter(o=>o.ss.length)}
+function elegir(c,g){
+  if(sel[c]===g){delete sel[c]}else{
+    const oc={};for(const[k,v]of Object.entries(sel))if(k!==c)sesDe(k,v).forEach(s=>oc[s.dia+s.ini]=k);
+    const ch=sesDe(c,g).find(s=>oc[s.dia+s.ini]);
+    if(ch)return toast(`Choca con ${nom(oc[ch.dia+ch.ini])} el ${ch.dia} a las ${ch.ini}`);
+    sel[c]=g;
+  }
+  save();banco();grid();
+}
+function banco(){
+  const cs=codigos(),f=$('sem').value,el=$('banco');el.innerHTML='';
+  Object.keys(cs).filter(c=>f==='todos'||cs[c]==f).sort((a,b)=>cs[a]-cs[b]||nom(a).localeCompare(nom(b))).forEach(c=>{
+    const d=document.createElement('details');d.className='bg-slate-800 rounded-lg border '+(sel[c]?'border-cyan-500':'border-slate-700');
+    d.open=abiertos.has(c);d.addEventListener('toggle',()=>d.open?abiertos.add(c):abiertos.delete(c));
+    const op=opciones(c).map(o=>{
+      const ss=o.ss,pr=[...new Set(ss.filter(s=>!s.practica).concat(ss).flatMap(s=>s.profesores.map(p=>p.nombre)))].slice(0,3).join(' / ')||'Por asignar';
+      const cl={};ss.forEach(s=>(cl[s.clase]=cl[s.clase]||[]).push(s));
+      const hr=Object.values(cl).map(a=>`<div>${a[0].practica?'🧪 Lab':'📖 Teoría'}: ${a.map(s=>s.dia.slice(0,3)+' '+s.ini).join(' · ')} <span class="text-slate-500">${a[0].salon}</span></div>`).join('');
+      const on=sel[c]===o.g;
+      return `<div class="p-2 mt-1 rounded bg-slate-900/70 text-[11px] flex gap-2 items-start"><div class="flex-1"><b class="text-cyan-300">${o.g}</b> · ${pr}<div class="text-slate-400">${hr}</div></div><button onclick="elegir('${c}','${o.g}')" class="shrink-0 px-2 py-1 rounded font-semibold ${on?'bg-red-800':'bg-cyan-700 hover:bg-cyan-600'}">${on?'Quitar':'Elegir'}</button></div>`}).join('');
+    d.innerHTML=`<summary class="p-3"><p class="text-xs font-medium leading-tight">${nom(c)}</p><span class="text-[9px] bg-slate-700 px-1.5 py-0.5 rounded mt-1 inline-block">${cs[c]}° Sem</span>${sel[c]?`<span class="text-[9px] bg-cyan-700 px-1.5 py-0.5 rounded ml-1">✓ ${sel[c]}</span>`:''}</summary><div class="px-2 pb-2">${op}</div>`;
+    el.appendChild(d);
+  });
+}
+const diasVis=()=>C().grupos.some(g=>g.sesiones.some(s=>s.dia==='Sábado'))?DIAS:DIAS.slice(0,5);
+function celdas(){const m={};for(const[c,g]of Object.entries(sel))sesDe(c,g).forEach(s=>m[s.dia+s.ini]={c,g,s});return m}
+function grid(){
+  const dv=diasVis(),m=celdas(),n=Object.values(m).length,cols=`grid-template-columns:90px repeat(${dv.length},1fr)`;
+  $('res').textContent=`${Object.keys(sel).length} materias · ${n*1.5} h/semana`;
+  let h=`<div class="grid bg-slate-800 text-center text-xs font-semibold text-slate-300 py-2" style="${cols}"><div>Hora</div>${dv.map(d=>`<div>${d}</div>`).join('')}</div>`;
+  H.forEach(hr=>{h+=`<div class="grid border-t border-slate-800" style="${cols};min-height:78px"><div class="flex items-center justify-center text-[11px] text-slate-400 border-r border-slate-800">${hr} - ${fin(hr)}</div>`+dv.map(d=>{
+    const x=m[d+hr];if(!x)return'<div class="border-r border-slate-800/60"></div>';const t=tono(x.c);
+    return`<div class="p-1 border-r border-slate-800/60"><div onclick="elegir('${x.c}','${x.g}')" title="Tocar para quitar" class="h-full rounded p-1.5 text-[10px] leading-tight cursor-pointer" style="background:hsl(${t} 55% 22%);border:1px solid hsl(${t} 70% 50%);color:hsl(${t} 90% 88%)"><b class="text-[11px]">${nom(x.c)}${x.s.practica?' (Lab)':''}</b><br>${x.g} · ${x.s.salon}</div></div>`}).join('')+'</div>'});
+  $('grid').innerHTML=h;
+}
+function ajusta(x,t,w){const o=[];let l='';t.split(' ').forEach(p=>{if(x.measureText(l+' '+p).width>w&&l){o.push(l);l=p}else l=l?l+' '+p:p});o.push(l);return o}
+function imagen(){
+  const dv=diasVis(),m=celdas(),W=1400,L=130,cw=(W-L-20)/dv.length,rh=100,T=120,Hh=T+H.length*rh+50;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
+  x.fillStyle='#0f172a';x.fillRect(0,0,W,Hh);x.textAlign='left';
+  x.fillStyle='#22d3ee';x.font='bold 30px sans-serif';x.fillText('Mi horario · '+car,30,48);
+  x.fillStyle='#94a3b8';x.font='16px sans-serif';x.fillText(`Periodo ${O.periodo} · ${Object.keys(sel).length} materias · ${Object.values(m).length*1.5} h/semana`,30,78);
+  x.fillStyle='#1e293b';x.fillRect(10,T-30,W-20,30);x.fillStyle='#cbd5e1';x.font='bold 15px sans-serif';x.textAlign='center';
+  dv.forEach((d,i)=>x.fillText(d,L+cw*i+cw/2,T-10));
+  H.forEach((hr,r)=>{const y=T+r*rh;x.strokeStyle='#1e293b';x.beginPath();x.moveTo(10,y);x.lineTo(W-10,y);x.stroke();
+    x.fillStyle='#94a3b8';x.font='14px sans-serif';x.textAlign='center';x.fillText(hr+' - '+fin(hr),L/2+5,y+rh/2+5);
+    dv.forEach((d,i)=>{const c=m[d+hr];if(!c)return;const t=tono(c.c),cx=L+cw*i+4;
+      x.fillStyle=`hsl(${t} 55% 22%)`;x.strokeStyle=`hsl(${t} 70% 50%)`;x.lineWidth=2;x.beginPath();x.roundRect(cx,y+4,cw-8,rh-8,8);x.fill();x.stroke();
+      x.fillStyle=`hsl(${t} 90% 88%)`;x.textAlign='left';x.font='bold 14px sans-serif';
+      const ls=ajusta(x,nom(c.c)+(c.s.practica?' (Lab)':''),cw-24).slice(0,3);ls.forEach((l,k)=>x.fillText(l,cx+8,y+24+k*17));
+      x.font='12px sans-serif';x.fillText(`${c.g} · ${c.s.salon}`,cx+8,y+rh-14)})});
+  cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mi-horario-upiig.png';a.click()});
+}
+function cambiaCarrera(){
+  car=$('car').value;load();
+  const sems=[...new Set(Object.values(codigos()))].sort((a,b)=>a-b);
+  $('sem').innerHTML='<option value="todos">Todos los semestres</option>'+sems.map(s=>`<option value="${s}">${s}° Semestre</option>`).join('');
+  banco();grid();
+}
+fetch('oferta.json').then(r=>r.json()).then(d=>{
+  O=d;$('per').textContent='Periodo '+d.periodo;
+  if(d.formsUrl){$('forms').href=d.formsUrl;$('forms').classList.remove('hidden')}
+  $('car').innerHTML=Object.keys(d.carreras).map(c=>`<option>${c}</option>`).join('');
+  $('car').onchange=cambiaCarrera;$('sem').onchange=banco;
+  $('img').onclick=imagen;
+  $('clr').onclick=()=>{if(confirm('¿Borrar todo tu horario de esta carrera?')){sel={};save();banco();grid()}};
+  cambiaCarrera();
+}).catch(()=>{$('banco').innerHTML='<p class="text-sm text-red-400">No se pudo cargar oferta.json</p>'});
+</script>
+</body>
+</html>
